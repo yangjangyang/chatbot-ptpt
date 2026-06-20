@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="lo">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>Chatbot ພະຍາດ ພຕພ</title>
+
+
+<style>
+
+*{
+    box-sizing:border-box;
+}
+
+
+body{
+
+    margin:0;
+
+    font-family:Arial,"Noto Sans Lao",sans-serif;
+
+}
+
+
+
+.container{
+
+    display:flex;
+
+    height:100vh;
+
+}
+
+
+
+
+/* SIDEBAR */
+
+
+.sidebar{
+
+    width:260px;
+
+    background:#18191c;
+
+    color:white;
+
+    padding:15px;
+
+}
+
+
+
+.newChat{
+
+    background:#43a047;
+
+    padding:15px;
+
+    text-align:center;
+
+    border-radius:8px;
+
+    cursor:pointer;
+
+    margin-bottom:20px;
+
+}
+
+
+
+.chatItem{
+
+    background:#2b2d31;
+
+    padding:15px;
+
+    margin-top:10px;
+
+    border-radius:8px;
+
+}
+
+
+
+
+/* MAIN */
+
+
+.main{
+
+    flex:1;
+
+    display:flex;
+
+    flex-direction:column;
+
+}
+
+
+
+
+.header{
+
+    background:#43a047;
+
+    color:white;
+
+    padding:25px;
+
+    font-size:28px;
+
+    font-weight:bold;
+
+}
+
+
+
+
+/* CHAT */
+
+
+.chatBox{
+
+    flex:1;
+
+    background:#f5f5f5;
+
+    padding:20px;
+
+    overflow-y:auto;
+
+    display:flex;
+
+    flex-direction:column;
+
+}
+
+
+
+
+.userMsg,
+.botMsg{
+
+
+    max-width:60%;
+
+    padding:12px 15px;
+
+    margin:8px;
+
+    border-radius:12px;
+
+    line-height:1.5;
+
+    white-space:pre-wrap;
+
+}
+
+
+
+
+.userMsg{
+
+    background:#0d6efd;
+
+    color:white;
+
+    align-self:flex-end;
+
+}
+
+
+
+.botMsg{
+
+    background:white;
+
+    color:black;
+
+    align-self:flex-start;
+
+}
+
+
+
+
+/* INPUT */
+
+
+.inputArea{
+
+    display:flex;
+
+    padding:15px;
+
+}
+
+
+
+#message{
+
+    flex:1;
+
+    padding:15px;
+
+    font-size:16px;
+
+}
+
+
+
+button{
+
+    margin-left:10px;
+
+    padding:15px 30px;
+
+    background:#43a047;
+
+    color:white;
+
+    border:none;
+
+    cursor:pointer;
+
+}
+
+
+
+</style>
+
+
+</head>
+
+
+
+
+
+<body>
+
+
+<div class="container">
+
+
+<!-- LEFT -->
+
+
+<div class="sidebar">
+
+
+<div class="newChat"
+onclick="newChat()">
+
++ ສົນທະນາໃໝ່
+
+</div>
+
+
+<div id="history">
+
+
+<div class="chatItem">
+
+Chat 1
+
+</div>
+
+
+</div>
+
+
+</div>
+
+
+
+
+
+<!-- RIGHT -->
+
+
+<div class="main">
+
+
+
+<div class="header">
+
+🤖 Chatbot ຕອບຄໍາຖາມພະຍາດ ພຕພ
+
+</div>
+
+
+
+
+<div
+
+id="chatBox"
+
+class="chatBox">
+
+
+</div>
+
+
+
+
+
+<div class="inputArea">
+
+
+
+<input
+
+id="message"
+
+placeholder="ພິມຄໍາຖາມ..."
+
+onkeydown="
+
+if(event.key=='Enter'){
+
+sendMessage()
+
+}
+
+"
+
+>
+
+
+
+<button onclick="sendMessage()">
+
+ສົ່ງ
+
+</button>
+
+
+
+</div>
+
+
+</div>
+
+
+</div>
+
+
+
+
+
+
+
+
+<script>
+
+
+let chats = [
+    {
+        name:"Chat 1",
+        data:""
+    }
+];
+
+
+let currentChat = 0;
+
+
+
+
+// =====================
+// SHOW HISTORY
+// =====================
+
+function renderHistory(){
+
+
+    let history =
+    document.getElementById("history");
+
+
+    history.innerHTML = "";
+
+
+
+    chats.forEach((chat,index)=>{
+
+
+        history.innerHTML += `
+
+        <div class="chatItem">
+
+
+            <span onclick="openChat(${index})">
+
+                Chat ${index + 1}
+
+            </span>
+
+
+
+            <button
+            class="delete"
+            onclick="deleteChat(${index})">
+
+            X
+
+            </button>
+
+
+        </div>
+
+        `;
+
+
+    });
+
+
+}
+
+
+
+// =====================
+// OPEN CHAT
+// =====================
+
+
+function openChat(index){
+
+
+    saveCurrentChat();
+
+
+    currentChat = index;
+
+
+    document
+    .getElementById("chatBox")
+    .innerHTML =
+    chats[index].data;
+
+
+}
+
+
+
+
+// =====================
+// SAVE CHAT
+// =====================
+
+
+function saveCurrentChat(){
+
+
+    chats[currentChat].data =
+
+    document
+    .getElementById("chatBox")
+    .innerHTML;
+
+
+}
+
+
+
+
+
+
+// =====================
+// NEW CHAT
+// =====================
+
+
+function newChat(){
+
+
+    saveCurrentChat();
+
+
+
+    chats.push({
+
+        name:"Chat",
+
+        data:""
+
+    });
+
+
+
+    currentChat =
+    chats.length - 1;
+
+
+
+    document
+    .getElementById("chatBox")
+    .innerHTML="";
+
+
+
+    renderHistory();
+
+
+}
+
+
+
+
+
+
+// =====================
+// DELETE CHAT
+// =====================
+
+
+function deleteChat(index){
+
+
+
+    chats.splice(index,1);
+
+
+
+    if(chats.length == 0){
+
+
+        chats.push({
+
+            name:"Chat 1",
+
+            data:""
+
+        });
+
+
+    }
+
+
+
+    if(currentChat >= chats.length){
+
+        currentChat =
+        chats.length - 1;
+
+    }
+
+
+
+    document
+    .getElementById("chatBox")
+    .innerHTML =
+    chats[currentChat].data;
+
+
+
+    renderHistory();
+
+
+}
+
+
+
+
+
+
+
+
+// =====================
+// SEND MESSAGE
+// =====================
+
+
+
+async function sendMessage(){
+
+
+
+let input =
+document.getElementById("message");
+
+
+
+let text =
+input.value.trim();
+
+
+
+if(text===""){
+
+    return;
+
+}
+
+
+
+
+let box =
+document.getElementById("chatBox");
+
+
+
+
+// USER MESSAGE
+
+
+box.innerHTML += `
+
+<div class="userMsg">
+
+${text}
+
+</div>
+
+`;
+
+
+
+input.value="";
+
+
+
+
+// LOADING
+
+
+box.innerHTML += `
+
+<div class="botMsg" id="loading">
+
+ກໍາລັງຄິດ...
+
+</div>
+
+`;
+
+
+
+
+
+try{
+
+
+
+let response =
+await fetch(
+
+"/chat",
+
+{
+
+method:"POST",
+
+
+headers:{
+
+"Content-Type":
+"application/json"
+
+},
+
+
+
+body:
+
+JSON.stringify({
+
+message:text
+
+})
+
+
+}
+
+);
+
+
+
+
+let data =
+await response.json();
+
+
+
+let answer =
+data.reply;
+
+
+
+
+if(!answer){
+
+
+answer =
+"ຂໍອະໄພ 🙏 ບໍ່ພົບຄໍາຕອບ";
+
+
+}
+
+
+
+
+document
+.getElementById("loading")
+.remove();
+
+
+
+
+box.innerHTML += `
+
+<div class="botMsg">
+
+${answer}
+
+</div>
+
+`;
+
+
+
+saveCurrentChat();
+
+
+
+}
+
+catch(e){
+
+
+
+document
+.getElementById("loading")
+.remove();
+
+
+
+
+box.innerHTML += `
+
+<div class="botMsg">
+
+Server ບໍ່ຕອບ
+
+</div>
+
+`;
+
+
+
+}
+
+
+
+
+
+box.scrollTop =
+box.scrollHeight;
+
+
+
+}
+
+
+
+
+renderHistory();
+
+
+</script>
+
+
+
+</body>
+
+</html>
