@@ -7,7 +7,6 @@
 
 <title>Chatbot ພະຍາດ ພຕພ</title>
 
-
 <style>
 
 *{
@@ -16,55 +15,103 @@
 
 
 body{
-
     margin:0;
-
     font-family:Arial,"Noto Sans Lao",sans-serif;
+}
+/* WARNING BOX */
+
+.warningBox{
+
+    background:#fff3cd;
+
+    color:#9a4b00;
+
+    border-left:5px solid #ff9800;
+
+    padding:8px 15px;
+
+    margin:10px 20px;
+
+    border-radius:8px;
+
+    font-size:14px;
+
+    line-height:1.3;
+
 
 }
 
-
+/* MAIN LAYOUT */
 
 .container{
-
     display:flex;
-
     height:100vh;
-
 }
 
 
-
-
-/* SIDEBAR */
+/* ================= SIDEBAR ================= */
 
 
 .sidebar{
 
     width:260px;
-
     background:#18191c;
-
     color:white;
-
     padding:15px;
 
 }
 
 
+/* LOGO */
+
+
+.school{
+
+    text-align:center;
+    padding-bottom:20px;
+    margin-bottom:20px;
+    border-bottom:1px solid #333;
+
+}
+
+
+.schoolLogo{
+
+    width:130px;
+    height:130px;
+    border-radius:50%;
+    object-fit:cover;
+
+}
+
+
+.school h3{
+
+    font-size:18px;
+    line-height:1.5;
+
+}
+
+
+.school p{
+
+    font-size:15px;
+    color:#aaa;
+
+}
+
+
+
+/* CHAT LIST */
+
 
 .newChat{
 
     background:#43a047;
-
     padding:15px;
-
     text-align:center;
-
     border-radius:8px;
-
     cursor:pointer;
-
     margin-bottom:20px;
 
 }
@@ -74,32 +121,33 @@ body{
 .chatItem{
 
     background:#2b2d31;
-
     padding:15px;
 
     margin-top:10px;
+    margin-left:10px;
+    margin-right:10px;
 
     border-radius:8px;
 
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
 }
 
 
 
-
-/* MAIN */
+/* ================= CHAT AREA ================= */
 
 
 .main{
 
     flex:1;
-
     display:flex;
-
     flex-direction:column;
+    position:relative;
+
 
 }
-
-
 
 
 .header{
@@ -114,76 +162,215 @@ body{
 
     font-weight:bold;
 
+    position:relative;
+
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    z-index:10000;
+    overflow:visible;
+
+}
+.header-icons{
+
+position:absolute;
+
+right:40px;
+top:50%;
+
+transform:translateY(-50%);
+
+display:flex;
+
+gap:35px;
+
+align-items:center;
+
 }
 
 
+#warningBtn{
+
+background:none;
+
+border:none;
+
+font-size:24px;
+
+cursor:pointer;
+
+width:35px;
+height:35px;
+
+display:flex;
+
+align-items:center;
+justify-content:center;
 
 
-/* CHAT */
+}
+#profileBtn{
 
+background:none;
+
+border:none;
+
+font-size:32px;
+
+width:40px;
+height:40px;
+
+padding:0;
+margin:0;
+
+cursor:pointer;
+
+display:flex;
+align-items:center;
+justify-content:center;
+
+}
 
 .chatBox{
 
     flex:1;
 
-    background:#f5f5f5;
+    position:relative;
 
-    padding:20px;
+    display:flex;
+    flex-direction:column;
 
     overflow-y:auto;
 
-    display:flex;
+    background:#f5f5f5;
 
+}
+
+/* ຮູບ background */
+.chatBox{
+
+    flex:1;
+
+    padding:20px;
+
+    display:flex;
     flex-direction:column;
+
+    position:relative;
+
+    background:#f5f5f5;
+
+    overflow-y:auto;
+    overflow-x:hidden;
+
+    isolation:isolate;
 
 }
 
 
+/* background */
+.chatBox::before{
 
+    content:"";
+
+    position:fixed;
+
+    top:100px;
+    left:260px;
+    right:0;
+    bottom:90px;
+
+    background-image:url("/static/background.png");
+
+    background-repeat:no-repeat;
+
+    background-position:center;
+
+    background-size:95% 95%;
+
+    opacity:0.6;
+
+    z-index:0;
+
+    pointer-events:none;
+
+
+    /* ເຮັດໃຫ້ຂອບຮູບຈາງ */
+    -webkit-mask-image:
+    radial-gradient(
+        ellipse,
+        black 55%,
+        transparent 85%
+    );
+
+    mask-image:
+    radial-gradient(
+        ellipse,
+        black 55%,
+        transparent 85%
+    );
+
+}
+
+
+/* message ຢູ່ເທິງ background */
+.userMsg,
+.botMsg{
+
+    position:relative;
+
+    z-index:2;
+
+}
 
 .userMsg,
 .botMsg{
 
+    display:inline-block;
 
-    max-width:60%;
+    width:auto;
+    min-width:0;
+    min-height:auto;
 
-    padding:12px 15px;
+    max-width:50%;
 
-    margin:8px;
+   padding:15px 12px;
+    margin:8px 10px;
 
     border-radius:12px;
 
-    line-height:1.5;
+    line-height:1.4;
+
+    font-size:18px;
 
     white-space:pre-wrap;
 
-}
+    word-break:break-word;
 
+    position:relative;
+    z-index:1;
+
+
+}
 
 
 
 .userMsg{
 
     background:#0d6efd;
-
     color:white;
-
     align-self:flex-end;
 
 }
 
 
-
 .botMsg{
 
     background:white;
-
     color:black;
-
     align-self:flex-start;
 
 }
-
 
 
 
@@ -193,66 +380,335 @@ body{
 .inputArea{
 
     display:flex;
-
     padding:15px;
+    margin-bottom:25px;
 
 }
-
 
 
 #message{
 
     flex:1;
-
     padding:15px;
-
     font-size:16px;
 
 }
 
 
-
 button{
 
     margin-left:10px;
-
     padding:15px 30px;
-
     background:#43a047;
-
     color:white;
-
     border:none;
-
     cursor:pointer;
 
 }
 
 
 
+/* ================= PROFILE DOT ================= */
+
+
+
+.profileBox{
+
+display:none;
+
+position:absolute;
+
+top:30px;
+
+right:0px;
+
+width:280px;
+
+background:#eeeeee;
+
+color:black;
+
+padding:20px;
+
+border-radius:15px;
+
+box-shadow:0 0 20px gray;
+
+font-size:18px;
+
+text-align:left;
+
+z-index:9999;
+
+}
+.profileWrap{
+
+position:relative;
+
+z-index:99999;
+}
+.profileWrap:hover .profileBox{
+
+display:block;
+
+}
+
+
+.profileBox.lock{
+
+display:block;
+
+}
+
+
+.profileClose{
+
+position:absolute;
+
+right:15px;
+
+top:10px;
+
+font-size:25px;
+
+cursor:pointer;
+
+}
+
+.profileBox button{
+
+    border-radius:8px;
+
+}
+.warningWrap{
+
+position:relative;
+z-index:99999;
+
+}
+
+
+.warningBox{
+
+display:none;
+
+position:absolute;
+
+top:35px;
+
+right:0;
+
+width:450px;
+
+min-height:330px;
+
+background:#fff3cd;
+
+color:#9a4b00;
+
+padding:35px 25px 25px 25px;
+
+border-radius:15px;
+
+box-shadow:0 0 20px gray;
+
+font-size:16px;
+line-height:1.5;
+
+z-index:99999;
+
+}
+
+
+.warningWrap:hover .warningBox{
+
+display:block;
+
+}
+
+
+.warningBox.lock{
+
+display:block;
+
+}
+
+
+.warningClose{
+
+position:absolute;
+
+top:8px;
+right:15px;
+
+font-size:30px;
+font-weight:bold;
+
+cursor:pointer;
+
+color:#9a4b00;
+
+}
+.linkWrap{
+
+position:relative;
+
+display:flex;
+
+align-items:center;
+justify-content:center;
+
+width:40px;
+height:40px;
+
+z-index:99999;
+}
+#shareBtn{
+
+background:none;
+
+border:none;
+
+font-size:26px;
+
+padding:0;
+margin:0;
+
+width:40px;
+height:40px;
+
+cursor:pointer;
+
+}
+
+
+#linkTip{
+
+display:none;
+
+position:absolute;
+
+top:40px;
+
+left:50%;
+
+transform:translateX(-50%);
+
+background:#333;
+
+color:white;
+
+padding:8px 12px;
+
+border-radius:8px;
+
+font-size:14px;
+
+white-space:nowrap;
+
+z-index:99999;
+
+}
+.linkWrap:hover #linkTip{
+
+display:block;
+
+}
+
+
+/* BIG PROFILE */
+
+
+.bigProfile{
+
+    display:none;
+
+    position:fixed;
+
+    top:0;
+    left:0;
+
+    width:100%;
+    height:100%;
+
+    background:rgba(0,0,0,.5);
+
+    z-index:10000;
+
+}
+
+
+.profileContent{
+
+    background:white;
+
+    width:420px;
+
+    margin:70px auto;
+
+    padding:30px;
+
+    text-align:center;
+
+    border-radius:20px;
+
+}
+
+
+.profileContent img{
+
+    width:120px;
+    height:120px;
+
+    border-radius:50%;
+
+    object-fit:cover;
+
+}
+
+
+.close{
+
+    float:right;
+
+    font-size:30px;
+
+    cursor:pointer;
+
+}
+
+
 </style>
 
-
 </head>
-
-
-
-
-
 <body>
 
 
 <div class="container">
 
 
-<!-- LEFT -->
-
+<!-- LEFT SIDEBAR -->
 
 <div class="sidebar">
 
 
-<div class="newChat"
-onclick="newChat()">
+<div class="school">
+
+<img src="/static/logo.png" class="schoolLogo">
+
+<h3>
+ມະຫາວິທະຍາໄລແຫ່ງຊາດ ຄະນະ ວິທະຍາສາດທໍາມະຊາດ
+</h3>
+
+<p>
+ສາຂາ ວິທະຍາສາດຄອມພິວເຕີ
+</p>
+
+</div>
+
+
+
+<div class="newChat" onclick="newChat()">
 
 + ສົນທະນາໃໝ່
 
@@ -261,14 +717,12 @@ onclick="newChat()">
 
 <div id="history">
 
-
 <div class="chatItem">
 
 Chat 1
 
 </div>
 
-
 </div>
 
 
@@ -278,37 +732,118 @@ Chat 1
 
 
 
-<!-- RIGHT -->
+
+<!-- MAIN CHAT -->
 
 
 <div class="main">
 
 
-
 <div class="header">
 
-🤖 Chatbot ຕອບຄໍາຖາມພະຍາດ ພຕພ
+    <span>
+        🤖 Chatbot ເພື່ອໃຫ້ຄໍາປືກສາ ແລະ ຕອບຄໍາຖາມກ່ຽວກັບພະຍາດຕິດຕໍ່ທາງເພດຂອງ (ສສສຄ)
+    </span>
+
+
+    <div class="header-icons">
+
+
+<div class="profileWrap">
+
+<button id="profileBtn" onclick="lockProfile(event)">
+ⓘ
+</button>
+
+
+<div 
+id="smallProfile"
+class="profileBox"
+onclick="event.stopPropagation()"
+>
+<span class="profileClose" onclick="closeSmallProfile(event)">
+×
+</span>
+
+<h3>ຂໍ້ມູນຂອງ</h3>
+
+<p>ນັກສືກສາ ແລະ ອາຈານ</p>
+
+
+<button onclick="event.stopPropagation(); openProfile(event)">
+View Profile
+</button>
 
 </div>
 
 
+</div>
+<div class="warningWrap">
+
+<button id="warningBtn" onclick="lockWarning(event)">
+💡
+</button>
 
 
-<div
+<div 
+id="warningPopup"
+class="warningBox"
+onclick="event.stopPropagation()"
+>
 
-id="chatBox"
+<span class="warningClose" onclick="closeWarning(event)">
+×
+</span>
 
-class="chatBox">
+<h3>💡 ຄຳແນະນໍາ:</h3>
+
+<p>
+ລະບົບ Chatbot ນີ້ຖືກພັດທະນາໂດຍນັກສຶກສາ<br>
+ເພື່ອໃຊ້ໃນການສຶກສາ ແລະ ໃຫ້ຂໍ້ມູນພື້ນຖານ<br>
+ກ່ຽວກັບພະຍາດຕິດຕໍ່ທາງເພດ (STIs/STDs).
+</p>
+
+<p>
+ຂໍ້ມູນຈາກ Chatbot ອາດບໍ່ສາມາດແທນຄຳແນະນຳ<br>
+ຫຼື ການວິນິດໄສຈາກແພດໄດ້.
+</p>
+
+<p>
+ຫາກມີອາການຜິດປົກກະຕິ ຫຼື ສົງໄສການຕິດເຊື້ອ<br>
+ຄວນປຶກສາແພດ ຫຼື ສະຖານພະຍາບານ.
+</p>
+</div>
+
+</div>
+
+
+<div class="linkWrap">
+
+<button id="shareBtn">
+🔗
+</button>
+
+<span id="linkTip">
+Copy Link
+</span>
+
+</div>
 
 
 </div>
 
+</div> <!-- ປິດ header -->
+
+
+
+<div id="chatBox" class="chatBox">
+
+</div>
 
 
 
 
 <div class="inputArea">
-
 
 
 <input
@@ -330,7 +865,6 @@ sendMessage()
 >
 
 
-
 <button onclick="sendMessage()">
 
 ສົ່ງ
@@ -338,7 +872,6 @@ sendMessage()
 </button>
 
 
-
 </div>
 
 
@@ -353,7 +886,83 @@ sendMessage()
 
 
 
+<!-- GREEN ONLINE PROFILE -->
 
+
+
+
+
+
+
+
+
+
+<!-- BIG PROFILE -->
+
+
+<div id="bigProfile" class="bigProfile">
+
+
+<div class="profileContent">
+
+
+<span class="close" onclick="closeProfile()">
+
+×
+
+</span>
+
+
+<img src="/static/profile.jpg">
+
+
+<h2>
+Yang Jang Yang
+</h2>
+
+
+<p>
+🎓 ມະຫາວິທະຍາໄລແຫ່ງຊາດ
+</p>
+
+
+<p>
+ຄະນະວິທະຍາສາດທໍາມະຊາດ
+</p>
+
+
+<p>
+ສາຂາທິທະຍາສາດຄອມພິວເຕີ
+</p>
+
+
+<hr>
+
+
+<p>
+🤖 Project:
+Chatbot ເພື່ອໃຫ້ຄໍາປືກສາ ແລະ ຕອບຄໍາຖາມກ່ຽວກັບພະຍາດຕິດຕໍ່ທາງເພດຂອງ (ສສສຄ)
+</p>
+
+
+<p>
+ພັດທະນາໂດຍ: ທ້າວ ຢ່າງຈ້າງ ຢ່າງ ແລະ  ທ້າວ ມີຢູ ລໍ່ໄທ
+        
+</p>
+
+
+<p>
+ອາຈານນໍາພາ: ຮສ.ປອ. ລັດສະໝີ ຈິດຕະວົງ
+
+</p>
+ອາຈານຜູ້ຊ່ວຍນໍາພາ: ອຈ ເພັດສອນວິໄລ
+</p>
+
+
+</div>
+
+
+</div>
 <script>
 
 
@@ -369,7 +978,6 @@ let currentChat = 0;
 
 
 
-
 // =====================
 // SHOW HISTORY
 // =====================
@@ -377,48 +985,57 @@ let currentChat = 0;
 function renderHistory(){
 
 
-    let history =
-    document.getElementById("history");
+let history =
+document.getElementById("history");
 
 
-    history.innerHTML = "";
-
-
-
-    chats.forEach((chat,index)=>{
-
-
-        history.innerHTML += `
-
-        <div class="chatItem">
-
-
-            <span onclick="openChat(${index})">
-
-                Chat ${index + 1}
-
-            </span>
+history.innerHTML = "";
 
 
 
-            <button
-            class="delete"
-            onclick="deleteChat(${index})">
-
-            X
-
-            </button>
+chats.forEach((chat,index)=>{
 
 
-        </div>
+history.innerHTML += `
 
-        `;
+<div class="chatItem">
 
 
-    });
+<span 
+onclick="openChat(${index})"
+style="
+overflow:hidden;
+white-space:nowrap;
+text-overflow:ellipsis;
+max-width:130px;
+display:block;
+"
+>
+
+${chat.name}
+
+</span>
+
+
+<button
+class="delete"
+onclick="deleteChat(${index})">
+
+X
+
+</button>
+
+
+</div>
+
+`;
+
+
+});
 
 
 }
+
 
 
 
@@ -426,23 +1043,23 @@ function renderHistory(){
 // OPEN CHAT
 // =====================
 
-
 function openChat(index){
 
 
-    saveCurrentChat();
+saveCurrentChat();
 
 
-    currentChat = index;
+currentChat = index;
 
 
-    document
-    .getElementById("chatBox")
-    .innerHTML =
-    chats[index].data;
+document
+.getElementById("chatBox")
+.innerHTML =
+chats[index].data;
 
 
 }
+
 
 
 
@@ -451,15 +1068,14 @@ function openChat(index){
 // SAVE CHAT
 // =====================
 
-
 function saveCurrentChat(){
 
 
-    chats[currentChat].data =
+chats[currentChat].data =
 
-    document
-    .getElementById("chatBox")
-    .innerHTML;
+document
+.getElementById("chatBox")
+.innerHTML;
 
 
 }
@@ -473,39 +1089,35 @@ function saveCurrentChat(){
 // NEW CHAT
 // =====================
 
-
 function newChat(){
 
 
-    saveCurrentChat();
+saveCurrentChat();
 
 
+chats.push({
 
-    chats.push({
+name:"Chat",
 
-        name:"Chat",
+data:""
 
-        data:""
-
-    });
-
+});
 
 
-    currentChat =
-    chats.length - 1;
+currentChat =
+chats.length - 1;
 
 
-
-    document
-    .getElementById("chatBox")
-    .innerHTML="";
-
+document
+.getElementById("chatBox")
+.innerHTML="";
 
 
-    renderHistory();
+renderHistory();
 
 
 }
+
 
 
 
@@ -516,48 +1128,90 @@ function newChat(){
 // DELETE CHAT
 // =====================
 
-
 function deleteChat(index){
 
 
-
-    chats.splice(index,1);
-
+chats.splice(index,1);
 
 
-    if(chats.length == 0){
+if(chats.length==0){
 
 
-        chats.push({
+chats.push({
 
-            name:"Chat 1",
+name:"Chat 1",
 
-            data:""
+data:""
 
-        });
+});
 
 
-    }
+}
 
 
 
-    if(currentChat >= chats.length){
-
-        currentChat =
-        chats.length - 1;
-
-    }
+if(currentChat >= chats.length){
 
 
+currentChat =
+chats.length-1;
 
-    document
-    .getElementById("chatBox")
-    .innerHTML =
-    chats[currentChat].data;
+
+}
 
 
 
-    renderHistory();
+document
+.getElementById("chatBox")
+.innerHTML =
+chats[currentChat].data;
+
+
+
+renderHistory();
+
+
+}
+
+
+
+
+
+
+
+
+
+// =====================
+// PROFILE POPUP
+// =====================
+
+
+
+
+
+
+function openProfile(event){
+
+
+event.stopPropagation();
+
+
+document
+.getElementById("bigProfile")
+.style.display="block";
+
+
+}
+
+
+
+
+function closeProfile(){
+
+
+document
+.getElementById("bigProfile")
+.style.display="none";
 
 
 }
@@ -574,28 +1228,42 @@ function deleteChat(index){
 // =====================
 
 
-
 async function sendMessage(){
-
 
 
 let input =
 document.getElementById("message");
 
 
-
 let text =
 input.value.trim();
 
 
-
 if(text===""){
 
-    return;
+return;
 
 }
+if(
+chats[currentChat].name === "Chat" ||
+chats[currentChat].name.startsWith("Chat")
+){
+
+    if(text.length > 18){
+
+        chats[currentChat].name =
+        text.substring(0,18) + "...";
+
+    }else{
+
+        chats[currentChat].name = text;
+
+    }
 
 
+    renderHistory();
+
+}
 
 
 let box =
@@ -603,21 +1271,12 @@ document.getElementById("chatBox");
 
 
 
-
 // USER MESSAGE
 
 
 box.innerHTML += `
-
-<div class="userMsg">
-
-${text}
-
-</div>
-
+<div class="userMsg">${text}</div>
 `;
-
-
 
 input.value="";
 
@@ -625,7 +1284,6 @@ input.value="";
 
 
 // LOADING
-
 
 box.innerHTML += `
 
@@ -640,9 +1298,7 @@ box.innerHTML += `
 
 
 
-
 try{
-
 
 
 let response =
@@ -657,11 +1313,9 @@ method:"POST",
 
 headers:{
 
-"Content-Type":
-"application/json"
+"Content-Type":"application/json"
 
 },
-
 
 
 body:
@@ -679,7 +1333,6 @@ message:text
 
 
 
-
 let data =
 await response.json();
 
@@ -687,7 +1340,6 @@ await response.json();
 
 let answer =
 data.reply;
-
 
 
 
@@ -702,7 +1354,6 @@ answer =
 
 
 
-
 document
 .getElementById("loading")
 .remove();
@@ -711,13 +1362,7 @@ document
 
 
 box.innerHTML += `
-
-<div class="botMsg">
-
-${answer}
-
-</div>
-
+<div class="botMsg">${answer}</div>
 `;
 
 
@@ -725,17 +1370,16 @@ ${answer}
 saveCurrentChat();
 
 
-
 }
 
-catch(e){
 
+
+catch(e){
 
 
 document
 .getElementById("loading")
 .remove();
-
 
 
 
@@ -750,16 +1394,12 @@ Server ບໍ່ຕອບ
 `;
 
 
-
 }
-
-
 
 
 
 box.scrollTop =
 box.scrollHeight;
-
 
 
 }
@@ -768,10 +1408,73 @@ box.scrollHeight;
 
 
 renderHistory();
+document
+.getElementById("shareBtn")
+.onclick = function(){
 
+navigator.clipboard.writeText(
+window.location.href
+);
+
+
+let tip =
+document.getElementById("linkTip");
+
+
+tip.innerHTML="Copied ✓";
+
+
+setTimeout(()=>{
+
+tip.innerHTML="Copy Link";
+
+},1500);
+
+
+}
+function lockProfile(event){
+
+event.stopPropagation();
+
+document
+.getElementById("smallProfile")
+.classList.add("lock");
+
+}
+
+
+function closeSmallProfile(event){
+
+event.stopPropagation();
+
+document
+.getElementById("smallProfile")
+.classList.remove("lock");
+
+
+}
+function lockWarning(event){
+
+event.stopPropagation();
+
+document
+.getElementById("warningPopup")
+.classList.add("lock");
+
+}
+
+
+function closeWarning(event){
+
+event.stopPropagation();
+
+document
+.getElementById("warningPopup")
+.classList.remove("lock");
+
+}
 
 </script>
-
 
 
 </body>

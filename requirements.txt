@@ -4,3 +4,6 @@ pydantic
 sentence-transformers
 faiss-cpu
 numpy
+torch
+transformers
+huggingface-hub

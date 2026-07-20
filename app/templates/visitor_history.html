@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="lo">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>Visitor History</title>
+
+    <link rel="stylesheet" href="/static/admin/admin.css">
+
+</head>
+
+<body>
+
+<div class="container">
+<aside class="sidebar">
+
+    <h2>STI Admin</h2>
+
+    <ul>
+
+        <li><a href="/dashboard">🏠 Dashboard</a></li>
+        <li><a href="/chat-history">💬 Chat History</a></li>
+
+        <li class="active">
+            <a href="/visitor-history">👥 Visitor History</a>
+        </li>
+
+        <li><a href="/unknown-questions">❓ Unknown Questions</a></li>
+        <li><a href="/analytics">📊 Analytics</a></li>
+        <li><a href="/settings">⚙ Settings</a></li>
+        <li><a href="/logout">🚪 Logout</a></li>
+
+    </ul>
+
+</aside>
+
+    <main class="content">
+
+        <h1>Visitor History</h1>
+
+        <input
+            type="text"
+            id="search-box"
+            placeholder="Search visitor..."
+            onkeyup="searchVisitor()"
+        >
+
+        <br><br>
+
+        <button onclick="deleteAllVisitors()">
+            🗑 Delete All Visitors
+        </button>
+
+        <br><br>
+
+        <div id="visitor-list"></div>
+
+    </main>
+
+</div>
+
+<script src="/static/admin/visitor_history.js"></script>
+
+</body>
+
+</html>

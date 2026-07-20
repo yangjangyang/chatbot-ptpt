@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="lo">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>STI Chatbot Admin Dashboard</title>
+
+    <link rel="stylesheet" href="/static/admin/admin.css">
+</head>
+
+<body>
+
+<div class="container">
+
+    <aside class="sidebar">
+
+        <h2>STI Admin</h2>
+
+        <ul>
+
+    <li class="active">
+        <a href="/dashboard">🏠 Dashboard</a>
+    </li>
+
+    <li>
+        <a href="/chat-history">💬 Chat History</a>
+    </li>
+
+    <li>
+        <a href="/visitor-history">👥 Visitor History</a>
+    </li>
+
+    <li>
+        <a href="/unknown-questions">❓ Unknown Questions</a>
+    </li>
+
+    <li>
+        <a href="/analytics">📊 Analytics</a>
+    </li>
+
+    <li>
+        <a href="/settings">⚙ Settings</a>
+    </li>
+
+    <li>
+        <a href="/logout">🚪 Logout</a>
+    </li>
+
+</ul>
+
+    </aside>
+
+    <main class="content">
+
+        <div class="top-content">
+<div class="dashboard-header">
+
+    <div>
+
+        <h1>📊 Dashboard</h1>
+
+        <p>Welcome back, Administrator</p>
+
+    </div>
+
+    <div class="time">
+
+        <span id="current-time"></span>
+
+    </div>
+
+</div>
+
+        <div class="cards">
+
+    <div class="card users">
+
+        <div class="icon">👥</div>
+
+        <h3>Visitors</h3>
+
+        <h2 id="visitor-count">0</h2>
+
+    </div>
+
+    <div class="card messages">
+
+        <div class="icon">💬</div>
+
+        <h3>Messages</h3>
+
+        <h2 id="message-count">0</h2>
+
+    </div>
+
+    <div class="card knowledge">
+
+        <div class="icon">📚</div>
+
+        <h3>Knowledge</h3>
+
+        <h2 id="knowledge-count">0</h2>
+
+    </div>
+
+    <div class="card unknown">
+
+        <div class="icon">❓</div>
+
+        <h3>Unknown</h3>
+
+        <h2 id="unknown-count">0</h2>
+
+    </div>
+
+</div>
+
+<div class="quick-actions">
+
+    <button onclick="location.href='/chat-history'">
+        💬 Chat History
+    </button>
+
+    <button onclick="location.href='/visitor-history'">
+        👥 Visitors
+    </button>
+
+    <button onclick="location.href='/unknown-questions'">
+        ❓ Unknown
+    </button>
+
+    <button onclick="location.href='/analytics'">
+        📊 Analytics
+    </button>
+
+</div>
+
+<br>
+</div>
+
+<div class="knowledge-layout">
+<div class="section">
+
+<h2>➕ Add New Knowledge</h2>
+
+<textarea
+    id="new-knowledge"
+    rows="8"
+    placeholder="Type new knowledge here..."
+    style="width:100%;"
+></textarea>
+
+<br><br>
+
+<button
+    id="save-button"
+    onclick="addKnowledge()">
+    ➕ Save Knowledge
+</button>
+
+<button onclick="exportKnowledge()">
+    💾 Export to knowledge.txt
+</button>
+
+<button onclick="importKnowledge()">
+    📥 Import from knowledge.txt
+</button>
+</div>
+
+<div class="section">
+
+<h2>📚 Knowledge List</h2>
+
+
+<input
+    type="text"
+    id="search-box"
+    placeholder="Search knowledge..."
+    onkeyup="searchKnowledge()"
+>
+
+<br><br>
+
+<div id="knowledge-list"></div>
+<br>
+
+<div class="pagination">
+
+    <button onclick="previousPage()">⬅ Previous</button>
+
+    <span id="page-number">Page 1</span>
+
+    <button onclick="nextPage()">Next ➡</button>
+
+</div>
+
+</div>
+
+</div>
+
+<footer class="dashboard-footer">
+
+    STI Chatbot Admin Dashboard © 2026
+
+</footer>
+
+</main>
+
+</div>
+
+
+<script src="/static/admin/admin.js"></script>
+
+</body>
+
+</html>

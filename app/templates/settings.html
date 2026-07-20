@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="lo">
+
+<head>
+
+<meta charset="UTF-8">
+
+<title>Settings</title>
+
+<link rel="stylesheet" href="/static/admin/admin.css">
+
+</head>
+
+<body>
+
+<div class="container">
+
+<aside class="sidebar">
+
+    <h2>STI Admin</h2>
+
+    <ul>
+
+        <li><a href="/dashboard">🏠 Dashboard</a></li>
+
+        <li><a href="/chat-history">💬 Chat History</a></li>
+
+        <li><a href="/visitor-history">👥 Visitor History</a></li>
+
+        <li><a href="/unknown-questions">❓ Unknown Questions</a></li>
+
+        <li><a href="/analytics">📊 Analytics</a></li>
+
+        <li class="active">
+        <a href="/settings">⚙ Settings</a>
+        </li>
+
+        <li><a href="/logout">🚪 Logout</a></li>
+
+    </ul>
+
+</aside>
+
+<main class="content">
+
+<h1>⚙ Settings</h1>
+
+<label>Username</label>
+
+<input
+id="username"
+type="text"
+value="admin"
+>
+
+<br><br>
+
+<label>Current Password</label>
+
+<input
+id="old-password"
+type="password"
+placeholder="Current Password"
+>
+
+<br><br>
+
+<label>New Password</label>
+
+<input
+id="new-password"
+type="password"
+placeholder="New Password"
+>
+
+<br><br>
+
+<label>Confirm Password</label>
+
+<input
+id="confirm-password"
+type="password"
+placeholder="Confirm Password"
+>
+
+<br><br>
+
+<button onclick="changePassword()">
+
+💾 Save
+
+</button>
+
+</main>
+
+</div>
+
+<script src="/static/admin/settings.js"></script>
+
+</body>
+
+</html>

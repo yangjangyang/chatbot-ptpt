@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="lo">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <title>Chat History</title>
+
+    <link rel="stylesheet" href="/static/admin/admin.css">
+
+</head>
+
+<body>
+
+<div class="container">
+
+    <aside class="sidebar">
+
+        <h2>STI Admin</h2>
+
+        <ul>
+
+    <li>
+        <a href="/dashboard">🏠 Dashboard</a>
+    </li>
+
+    <li class="active">
+        <a href="/chat-history">💬 Chat History</a>
+    </li>
+
+    <li>
+        <a href="/visitor-history">👥 Visitor History</a>
+    </li>
+
+    <li>
+        <a href="/unknown-questions">❓ Unknown Questions</a>
+    </li>
+
+    <li>
+        <a href="/analytics">📊 Analytics</a>
+    </li>
+
+    <li>
+        <a href="/settings">⚙ Settings</a>
+    </li>
+
+    <li>
+        <a href="/logout">🚪 Logout</a>
+    </li>
+
+</ul>
+
+    </aside>
+
+    <main class="content">
+
+        <h1>Chat History</h1>
+        <input
+            type="text"
+            id="search-box"
+            placeholder="Search chat..."
+            onkeyup="searchChat()"
+        >
+        <br><br>
+
+        <button onclick="deleteAllChats()">
+            🗑 Delete All Chats
+        </button>
+
+        <br><br>
+
+        <br><br>
+
+
+        <div id="chat-list">
+
+        </div>
+
+    </main>
+
+</div>
+
+<script src="/static/admin/chat_history.js"></script>
+
+</body>
+
+</html>

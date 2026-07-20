@@ -15,13 +15,44 @@ knowledge.txt format:
 import os, re
 import faiss
 import numpy as np
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sentence_transformers import SentenceTransformer
+from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+from app.database import (
+    init_database,
+    add_visitor,
+    get_total_visitors,
+    save_message,
+    get_total_messages,
+    save_unknown_question,
+    get_total_unknown,
+    get_all_knowledge_db,
+    import_knowledge_from_txt,
+)
+from app.knowledge_api import router as knowledge_router
+from app.auth import router as auth_router
 
 app = FastAPI()
+
+app.add_middleware(
+    SessionMiddleware,
+    secret_key="my_super_secret_key_2026"
+)
+
+app.include_router(knowledge_router)
+app.include_router(auth_router)
 BASE_DIR = os.path.dirname(__file__)
+templates = Jinja2Templates(directory="app/templates")
+init_database()
+
+import_knowledge_from_txt(
+    os.path.join(BASE_DIR, "knowledge.txt")
+)
 
 # ════════════════════════════════
 # 1. SYNONYMS
@@ -42,15 +73,32 @@ SYNONYMS = {
     "herpes":"ຕຸ່ມນໍ້າໃສ","hpv":"ຫູດຫອນໄກ່","scabies":"ໂລກຫິດ",
     "chancroid":"ແຜຮີມອ່ອນ","candidiasis":"ພະຍາດອັກເສບຊ່ອງຄອດ",
     "trichomonas":"ທຣີໂກໂມນັດ","pubic lice":"ເຫົາໂລນ",
-    "ເອດ":"HIV","ເຮດ":"HIV","hiv aids":"HIV/AIDs","aids":"HIV/AIDs",
+    "ເອດ":"HIV/AIDs","ເຮດ":"HIV/AIDs",
 }
 
 def normalize(t):
     return t.strip().replace("ໍາ","ຳ").replace("ຫລ","ຫຼ")
 
 def apply_synonyms(t):
+    """
+    ແທນຄຳ synonym ທັງໝົດ — ປ້ອງກັນ self-duplication ໂດຍອັດຕະໂນມັດ
+    (ກໍລະນີ value ມີ key ເປັນ substring ຢູ່ແລ້ວ ເຊັ່ນ "ຫອນໄກ່"→"ຫູດຫອນໄກ່"
+     ຖ້ານ text ມີ "ຫູດຫອນໄກ່" ຢູ່ແລ້ວ ບໍ່ຄວນ replace ຄືນເປັນ "ຫູດຫູດຫອນໄກ່")
+    ວິທີ: ຖ້ານ text ມີ value (ຄຳແທນ) ຢູ່ແລ້ວ ໃນຕຳແໜ່ງດຽວກັນ → skip
+    """
     for w, r in SYNONYMS.items():
-        t = re.sub(re.escape(w), r, t, flags=re.IGNORECASE)
+        if w.lower() == r.lower():
+            continue
+        pattern = re.compile(re.escape(w), re.IGNORECASE)
+        def _safe_replace(m, _r=r):
+            start = m.start()
+            # ກວດ: ຖ້ານ ຕຳແໜ່ງກ່ອນ match ມີ ສ່ວນທ້າຍຂອງ _r ຢູ່ແລ້ວ (overlap) → skip
+            # ຫຼື ຖ້ານ _r ຄຸມ match ນີ້ຢູ່ແລ້ວ (substring relationship) → skip
+            context_before = t[max(0, start - len(_r)):start]
+            if context_before.lower().endswith(_r[:len(_r)-len(m.group())].lower()) and len(_r) > len(m.group()):
+                return m.group()  # ບໍ່ replace, ມັນເປັນ substring ຂອງ pattern ທີ່ຖືກຕ້ອງຢູ່ແລ້ວ
+            return _r
+        t = pattern.sub(_safe_replace, t)
     return t
 
 def is_gibberish(t):
@@ -66,24 +114,40 @@ DIVIDER = re.compile(r'─{5,}')
 def extract_qa(raw: str):
     """
     ຮອງຮັບ:
-    A) "ຄຳຖາມ\n\nຄຳຕອບ..."  → embed=Q+A, answer=A
+    A) "ຄຳຖາມ\n\nຄຳຕອບ..."  → embed=Q+A, answer=A  (blank line ຄັ່ນ)
     B) "[kw][kw]\nA"         → embed=A, answer=A  (strip keyword)
-    C) "A..."                 → embed=A, answer=A  (answer only)
+    C) "A..."                 → embed=A, answer=A  (answer only / definition)
+    D) "ຄຳຖາມ:\nຄຳຕອບ..."    → embed=Q+A, answer=A  (1 newline, title ລົງທ້າຍ "ບໍ:"/"ໃດ:"/...)
     """
     p = raw.strip()
     if not p: return None, None
 
+    lines = p.split('\n')
+
     # B: keyword line
-    if re.match(r'^\[.+\]\[.+\]', p.split('\n')[0].strip()):
-        rest = '\n'.join(p.split('\n')[1:]).strip()
+    if re.match(r'^\[.+\]\[.+\]', lines[0].strip()):
+        rest = '\n'.join(lines[1:]).strip()
         return rest or None, rest or None
 
-    lines = p.split('\n')
     fi = next((i for i,l in enumerate(lines) if l.strip()), None)
     if fi is None: return p, p
     first = lines[fi].strip()
 
-    # ກວດ blank line ຫຼັງ first → Q+A format
+    # D: ຄຳຖາມ ລົງທ້າຍ pattern ຄຳຖາມ + ":" (ບໍ່ມີ blank line, ມີ \n ດຽວ)
+    Q_MARKERS = ["ບໍ:","ໄດ້ບໍ:","ແນວໃດ:","ຫຍັງ:","ຕອນໃດ:","ໃສ:","ໃດ:"]
+    is_q_colon = (
+        len(first) <= 80
+        and first.endswith(':')
+        and any(first.endswith(m) for m in Q_MARKERS)
+    )
+    if is_q_colon and fi+1 < len(lines):
+        ai = fi+1
+        while ai < len(lines) and not lines[ai].strip(): ai += 1
+        answer = '\n'.join(lines[ai:]).strip()
+        if answer:
+            return first + '\n' + answer, answer
+
+    # A: blank line ຫຼັງ first → Q+A format
     has_blank = any(
         not lines[i].strip()
         for i in range(fi+1, min(fi+5, len(lines)))
@@ -96,9 +160,12 @@ def extract_qa(raw: str):
     if not answer: return p, p
 
     Q_END = ["ຫຍັງ","ໃດ","ບໍ","ບໍ່","ຊະນິດ","ປະເພດ","ໄດ","ແນວ"]
+    is_short_title_with_paren = bool(re.match(r'^[^()]{2,40}\([A-Za-z][^()]{1,30}\)', first)) and len(first) <= 70
     T_OK  = len(first)<=50 and '('not in first and ':'not in first
-    Q_OK  = len(first)<=60 and '('not in first[:25] and not first.startswith('-') \
-            and any(first.endswith(e) or e in first[-10:] for e in Q_END)
+    Q_OK  = (len(first)<=70
+             and (is_short_title_with_paren or '(' not in first[:25])
+             and not first.startswith('-')
+             and any(first.endswith(e) or e in first[-10:] for e in Q_END))
 
     if Q_OK or T_OK:
         return first+'\n'+answer, answer
@@ -171,7 +238,7 @@ INTENT_SYNONYMS = {
     "ອາການ":    ["ອາການ","ສະແດງ","ຫຼັງຕິດ","ໄຂ້","ຍ່ຽວແສບ","ຍ່ຽວຂັດ"],
     "ຮັກສາ":    ["ຮັກສາ","ຄວນເຮັດ","ໄປພົບ","ກິນຢາ","arv"],
     "ປ້ອງກັນ":  ["ປ້ອງກັນ","ຫຼີກ","ຫຼຸດ","ສັກ"],
-    "ສາເຫດ":    ["ສາເຫດ","ເກີດຈາກ","ເຊື້ອ","bacteria","virus"],
+    "ສາເຫດ":    ["ສາເຫດ"],  # specific ── ລົບ "ເກີດຈາກ","ເຊື້ອ" ອອກ ຍ້ອນ ຢູ່ໃນ definition ດ້ວຍ
     "ຕິດຕໍ່":   ["ຕິດຕໍ່","ຜ່ານ","ທາງ","ເສັ້ນທາງ"],
     "ປິ່ນປົວ":  ["ປິ່ນປົວ","mg","ຢາ","ສັກ","ກິນ"],
     "ຄວນເຮັດ":  ["ຄວນ","ໄປພົບ","ກວດ","ຮັກສາ"],
@@ -182,24 +249,49 @@ INTENT_SYNONYMS = {
     "ຄວາມແຕກຕ່າງ": ["ຕ່າງ","ຕ່າງຈາກ","ຄວາມແຕກ"],
     "ມີຈັກປະເພດ": ["ປະເພດ","ຊະນິດ","ຈຳນວນ","ຈັກ"],
     "ມີຈັກຊະນິດ": ["ປະເພດ","ຊະນິດ","ຈຳນວນ","ຈັກ"],
+    "ກິນເຫຼົ້າ": ["ກິນເຫຼົ້າ","ດື່ມເຫຼົ້າ","ເຫຼົ້າ"],
+    "ດື່ມເຫຼົ້າ": ["ກິນເຫຼົ້າ","ດື່ມເຫຼົ້າ","ເຫຼົ້າ"],
+}
+
+# negative keywords — ຖ້ານ passage contain ຄຳນີ້ → block ທັນທີ ເຖິງ intent synonym match
+# (ປ້ອງກັນ passage "ຄວາມແຕກຕ່າງ" ຫຼື "ນິຍາມ" mention intent keyword ໂດຍບັງເອີນ)
+NEGATIVE_KEYWORDS = {
+    "ອາການ":   ["ຄວາມແຕກຕ່າງ","ຕ່າງຈາກ"],
+    "ສາເຫດ":   ["ຄວາມແຕກຕ່າງ","ຕ່າງຈາກ"],
+    "ການຮັກສາ ": ["ຄວາມແຕກຕ່າງ","ຕ່າງຈາກ"],
+    "ປ້ອງກັນ": ["ຄວາມແຕກຕ່າງ","ຕ່າງຈາກ"],
+    "ຕິດຕໍ່":  ["ຄວາມແຕກຕ່າງ","ຕ່າງຈາກ"],
 }
 
 def _get_query_intent(query: str) -> str:
-    ql = query.lower()
-    for intent in sorted(INTENT_SYNONYMS, key=len, reverse=True):
-        if intent in ql: return intent
-    return ""
+    """
+    ຊອກ intent ໃນ query — ໃຊ້ find_spans() ເຊິ່ງມີ fuzzy fallback ໃນຕົວແລ້ວ
+    (ຮັບ typo ເຊັ່ນ 'ກີນເຫຼົ້າ' → 'ກິນເຫຼົ້າ' ໂດຍບໍ່ຕ້ອງເພີ່ມ SYNONYMS ທຸກຄຳ)
+    ດັ່ງນັ້ນ ບໍ່ຕ້ອງແກ້ໂຄດ ເມື່ອເພີ່ມ intent/topic ໃໝ່ ໃນ knowledge.txt
+    """
+    all_keys = sorted(INTENT_SYNONYMS, key=len, reverse=True)
+    spans = find_spans(query, all_keys)
+    if not spans: return ""
+    # ເອົາ intent ທີ່ຍາວສຸດ (specific ສຸດ) ຖ້ານ ມີຫຼາຍ match
+    return max(spans, key=lambda s: len(s[2]))[2]
 
 def _is_good_match(query: str, embed: str, score: float) -> bool:
     """
     ກວດວ່າ passage ນີ້ match ກັບ query ຈິງໆ:
     1. score >= THRESHOLD
-    2. ຖ້ານ query ມີ intent → embed ຕ້ອງ contain intent synonym
+    2. ຖ້ານ embed ມີ negative keyword (ເຊັ່ນ "ຄວາມແຕກຕ່າງ") → block ທັນທີ
+    3. ຖ້ານ query ມີ intent → embed ຕ້ອງ contain intent synonym
     """
     if score < THRESHOLD: return False
     intent = _get_query_intent(query)
     if not intent: return True          # ບໍ່ມີ intent → trust score
     emb_lower = embed.lower()
+
+    # negative check ກ່ອນ — block passage ທີ່ "ຄວາມແຕກຕ່າງ" ໂດຍບໍ່ສົນ synonym match
+    negs = NEGATIVE_KEYWORDS.get(intent, [])
+    if any(n.lower() in emb_lower for n in negs):
+        return False
+
     syns = INTENT_SYNONYMS.get(intent, [intent])
     return any(s.lower() in emb_lower for s in syns)
 
@@ -207,6 +299,10 @@ def retrieve_one(query: str):
     """
     ຄືນ (score, answer) ທີ່ match ສູງສຸດ
     ຖ້ານ ບໍ່ match → return (0, None)
+
+    Safety checks:
+    1. score >= THRESHOLD
+    2. _is_good_match(): intent keyword ຕ້ອງຢູ່ໃນ embed (ຖ້ານ intent ຮູ້ຈັກ) + negative keyword block
     """
     q_tokens = [w for w in query.lower().split() if len(w) >= 3]
     qv = model.encode([query], normalize_embeddings=True).astype('float32')
@@ -214,19 +310,19 @@ def retrieve_one(query: str):
 
     best_score, best_ans = 0.0, None
     for score, idx in zip(scores[0], ids[0]):
-        sc = float(score)
-        if sc < THRESHOLD: continue
+        raw_sc = float(score)
+        if raw_sc < THRESHOLD: continue
         ans = answer_texts[int(idx)]
         emb = embed_texts[int(idx)]
-        # keyword boost
-        overlap = sum(1 for t in q_tokens if t in emb.lower())
-        sc += min(overlap * 0.03, 0.12)
-        # strict intent check — block passage ທີ່ "ຄ້າຍ" ແຕ່ ບໍ່ match intent
-        if not _is_good_match(query, emb, float(score)):
-            print(f"  BLOCKED sc={score:.3f} | {repr(emb[:50])}")
+
+        if not _is_good_match(query, emb, raw_sc):
+            print(f"  BLOCKED(intent) sc={raw_sc:.3f} | {repr(emb[:50])}")
             continue
-        if sc > best_score:
-            best_score, best_ans = sc, ans
+
+        overlap = sum(1 for t in q_tokens if t in emb.lower())
+        boosted = raw_sc + min(overlap * 0.03, 0.12)
+        if boosted > best_score:
+            best_score, best_ans = boosted, ans
 
     if best_ans:
         print(f"  PASS sc={best_score:.3f} | Q={repr(query)[:45]}")
@@ -249,14 +345,43 @@ INTENTS = sorted([
     "ແມ່ນຫຍັງ","ຮັກສາໄດ້ບໍ","ຖ້າບໍ່ຮັກສາ","ຄວນເຮັດຫຼັງຕິດ",
     "ຄວາມແຕກຕ່າງ","ຮ້າຍແຮງ","ຄວນເຮັດ","ຕ່າງ","ບໍ່ຄວນ",
     "ໃຊ້ຊ້ຳ","ໃຊ້ຊໍ້າ","ວິທີໃຊ້","ໃຊ້ໄດ້ບໍ","ໃຊ້ຄືນ",
+    "ກິນເຫຼົ້າ","ດື່ມເຫຼົ້າ",
     "ອາການ","ສາເຫດ","ຕິດຕໍ່","ປ້ອງກັນ","ຮັກສາ","ປິ່ນປົວ",
 ], key=len, reverse=True)
 
 NOISE = ["ຖ້າເປັນ","ຖ້າຕິດ","ຖ້າ","ທີ່ຖ"]
 
+def _lev_ratio(a: str, b: str) -> float:
+    """Levenshtein similarity 0-100 (ຄ້າຍ rapidfuzz.fuzz.ratio, ບໍ່ຕ້ອງ install library)"""
+    la, lb = len(a), len(b)
+    if la == 0 and lb == 0: return 100.0
+    if la == 0 or lb == 0:  return 0.0
+    dp = [[0]*(lb+1) for _ in range(la+1)]
+    for i in range(la+1): dp[i][0] = i
+    for j in range(lb+1): dp[0][j] = j
+    for i in range(1, la+1):
+        for j in range(1, lb+1):
+            dp[i][j] = dp[i-1][j-1] if a[i-1]==b[j-1] else 1+min(dp[i-1][j],dp[i][j-1],dp[i-1][j-1])
+    return (1 - dp[la][lb]/max(la,lb)) * 100
+
+FUZZY_THRESHOLD = 69  # ≥69% ຄ້າຍ → ຍອມຮັບເປັນ typo (ກວດແລ້ວ HIV vs HPV=67 ບໍ່ confuse)
+
 def find_spans(text, terms):
+    """
+    ຊອກ exact match ກ່ອນ (ໄວ) → ຖ້ານ ບໍ່ມີ exact ໃດ → fuzzy match (ຮັບ typo)
+
+    ໃຊ້ substring sliding-window (ບໍ່ອີງ word boundary/space) ຍ້ອນພາສາລາວ
+    ບໍ່ມີ space ລະຫວ່າງຄຳ — word-level fuzzy ຈະ fail ກັບປະໂຫຍກຍາວຕິດກັນ
+    ເຊັ່ນ "ໂລກຫິດກິນເຫຼົ້າໄດ້ບໍ່" (ໝົດປະໂຫຍກນັບເປັນ 1 "word" ບໍ່ມີ space)
+    ດັ່ງນັ້ນ ບໍ່ຕ້ອງແກ້ໂຄດ ເມື່ອເພີ່ມ topic/intent ໃໝ່ ໃນ knowledge.txt — fuzzy ຈັດການເອງ
+
+    ສຳຄັນ: sort terms ຕາມຄວາມຍາວ (ຍາວ→ສັ້ນ) ກ່ອນ exact-match scan
+    ເພື່ອປ້ອງກັນ substring ສັ້ນ (ເຊັ່ນ "HIV") ແຍ່ງ slot ກ່ອນ substring ຍາວ
+    ທີ່ກວມເອົາມັນຢູ່ (ເຊັ່ນ "HIV/AIDs") ເຮັດໃຫ້ໄດ້ 2 topics ແທນ 1
+    """
+    terms_sorted = sorted(terms, key=len, reverse=True)
     tl = text.lower(); spans = []
-    for term in terms:
+    for term in terms_sorted:
         tl_t = term.lower(); i = 0
         while True:
             p = tl.find(tl_t, i)
@@ -265,11 +390,42 @@ def find_spans(text, terms):
             if not any(p < s[1] and e > s[0] for s in spans):
                 spans.append((p, e, term))
             i = p + 1
+
+    if spans:
+        return sorted(spans, key=lambda x: x[0])
+
+    # ── ບໍ່ມີ exact match ໃດເລີຍ → fuzzy ດ້ວຍ substring sliding-window ──
+    for term in terms_sorted:
+        tlen = len(term)
+        best = None
+        for wlen in range(max(1, tlen-2), tlen+3):
+            for i in range(len(tl) - wlen + 1):
+                window = tl[i:i+wlen]
+                score = _lev_ratio(window, term.lower())
+                if score >= FUZZY_THRESHOLD and (best is None or score > best[1]):
+                    best = (i, i+wlen, score)
+        if best:
+            p, e, score = best
+            if not any(p < s[1] and e > s[0] for s in spans):
+                spans.append((p, e, term))
+
     return sorted(spans, key=lambda x: x[0])
 
 def get_topic(text):
     tl = text.lower()
     for t in sorted(TOPICS, key=len, reverse=True):
+        if t.lower() in tl: return t
+    return ""
+
+# topics ທີ່ "ບໍ່ນັບ" ສຳລັບ context override — ເປັນວິທີການ (method) ບໍ່ແມ່ນ "ໂລກ"
+# ໃຊ້ກັບ _inject_context() ເພື່ອບໍ່ໃຫ້ "ຖົງຢາງ" ໃນຄຳຖາມ override topic ໂລກທີ່ກຳລັງລົມກັນຢູ່
+NON_DISEASE_TOPICS = {"ຖົງຢາງ"}
+
+def get_disease_topic(text):
+    """ຄືກັນ get_topic() ແຕ່ ບໍ່ນັບ NON_DISEASE_TOPICS (ເຊັ່ນ 'ຖົງຢາງ')"""
+    tl = text.lower()
+    for t in sorted(TOPICS, key=len, reverse=True):
+        if t in NON_DISEASE_TOPICS: continue
         if t.lower() in tl: return t
     return ""
 
@@ -294,6 +450,15 @@ def split_query(text: str) -> list[str]:
 
     for seg in segments:
         topic_spans = find_spans(seg, TOPICS)
+
+        # ຖ້ານ topic ທຳອິດ = disease ແລະ topic ທີ 2 = NON_DISEASE_TOPIC (ຖົງຢາງ)
+        # → ບໍ່ split, ຍ້ອນ "ຖົງຢາງ" ໃນກໍລະນີນີ້ແມ່ນວິທີການ ບໍ່ແມ່ນ topic ໃໝ່
+        # ເຊັ່ນ "ເຫົາໂລນ ໃຊ້ຖົງຢາງປ້ອງກັນໄດ້ບໍ່" ບໍ່ຄວນ split ທີ່ "ຖົງຢາງ"
+        if len(topic_spans) >= 2 and topic_spans[0][2] not in NON_DISEASE_TOPICS \
+           and all(t in NON_DISEASE_TOPICS for _, _, t in topic_spans[1:]):
+            raw.extend(_split_by_intents(seg))
+            continue
+
         if len(topic_spans) >= 2:
             prev=0; first=True; first_t=""; segs_info=[]
             for s, e, t in topic_spans:
@@ -360,16 +525,33 @@ _last_topic: dict = {}  # session_id → topic
 
 def _inject_context(query: str, session_id: str) -> str:
     """
-    ຖ້ານ query ບໍ່ມີ topic → inject topic ຈາກ session ກ່ອນ
+    ຖ້ານ query ບໍ່ມີ "disease topic" → inject topic ຈາກ session ກ່ອນ
     ຕົວຢ່າງ: user ຖາມ "ຫູດຫອນໄກ່ ແມ່ນຫຍັງ" ແລ້ວຖາມ "ອາການ"
     → inject: "ຫູດຫອນໄກ່ ອາການ"
+
+    ໝາຍເຫດ 1: "ຖົງຢາງ" ບໍ່ນັບເປັນ "disease topic" ສຳລັບການ override context
+    ຍ້ອນ "ຖົງຢາງ" ເປັນວິທີການ (method) ບໍ່ແມ່ນ "ໂລກ" — ຄຳຖາມ
+    "ໃຊ້ຖົງຢາງປ້ອງກັນໄດ້ບໍ່" ຫຼັງຖາມເລື່ອງ "ເຫົາໂລນ" ກ່ອນ ຄວນຍັງໝາຍເຖິງ
+    "ຖົງຢາງປ້ອງກັນເຫົາໂລນໄດ້ບໍ່" ບໍ່ແມ່ນປ່ຽນໄປຖາມ "ຖົງຢາງ" ທົ່ວໄປ
+
+    ໝາຍເຫດ 2: ແຕ່ຖ້ານ query ມີ "ຖົງຢາງ" + intent ກ່ຽວວິທີການ (ວິທີໃຊ້, ໃຊ້ຊ້ຳ)
+    ຮ່ວມກັນ → ຖືວ່າ query ນີ້ສົມບູນແລ້ວ (ກ່ຽວ "ວິທີໃຊ້ຖົງຢາງ" ໂດຍກົງ ບໍ່ກ່ຽວ disease)
+    → ບໍ່ inject disease topic ຈາກ context (ກັນ "ວິທີໃຊ້ຖົງຢາງ" ກາຍເປັນ
+    "ຊີຟີລິດ ວິທີໃຊ້ຖົງຢາງ" ທີ່ດຶງ passage ຜິດ)
     """
-    topic = get_topic(query)
+    SELF_CONTAINED_METHOD_INTENTS = {"ວິທີໃຊ້", "ໃຊ້ຊ້ຳ", "ໃຊ້ຊໍ້າ", "ໃຊ້ໄດ້ບໍ", "ໃຊ້ຄືນ"}
+
+    topic = get_disease_topic(query)
     if topic:
-        # query ມີ topic → update session
         _last_topic[session_id] = topic
         return query
-    # query ບໍ່ມີ topic → inject topic ກ່ອນ
+
+    # ກວດ self-contained: "ຖົງຢາງ" + method intent ຮ່ວມກັນ → ບໍ່ inject
+    has_togyang = "ຖົງຢາງ" in query
+    intent = _get_query_intent(query)
+    if has_togyang and intent in SELF_CONTAINED_METHOD_INTENTS:
+        return query
+
     prev = _last_topic.get(session_id, "")
     if prev:
         injected = prev + " " + query
@@ -378,18 +560,18 @@ def _inject_context(query: str, session_id: str) -> str:
     return query
 
 @app.post("/chat")
-def chat(req: Chat):
+def chat(req: Chat, request: Request):
     msg = req.message.strip()
     if not msg: return {"reply":"ກະລຸນາພິມຄຳຖາມ"}
 
     ql = normalize(msg).lower()
     if ql in ["hi","hello","ສະບາຍດີ"]:
-        return {"reply":"ສະບາຍດີ 😊 ຂ້ອຍແມ່ນ Chatbot ຕອບຄຳຖາມ ພຕພ"}
+        return {"reply":"ສະບາຍດີ 😊 ຂ້ອຍແມ່ນ Chatbot ໃຫ້ຄໍາປືກສາຂັ້ນພື້ນຖານກ່ຽວກັບ ພຕພ ມີຫຍັງໃຫ້ຂ້ອຍຊ່ວຍບໍ່😊"}
     if is_gibberish(msg):
         return {"reply":"ຂໍອະໄພ 🙏 ຂ້ອຍບໍ່ເຂົ້າໃຈ ກະລຸນາຖາມໃໝ່"}
 
-    # session id = simple per-process (single user) ຫຼື expand ໄດ້
-    session_id = "default"
+    # session id = client IP (ແຍກ context ຕໍ່ຄົນ, ສຳຄັນຕອນມີ user ຫຼາຍຄົນພ້ອມກັນ)
+    session_id = request.client.host if request.client else "default"
 
     clean = apply_synonyms(normalize(msg))
     print(f"\n{'='*50}\nUSER: {repr(msg)}\nCLEAN: {repr(clean)}")
@@ -414,10 +596,142 @@ def chat(req: Chat):
         seen.add(key)
         parts.append(ans)
 
-    if not parts: return {"reply":"ຂໍອະໄພ 🙏 ຂ້ອຍຍັງບໍ່ມີຂໍ້ມູນນີ້"}
-    return {"reply":"\n\n─────────────────\n\n".join(parts)}
+    if not parts:
+        reply = "ຂໍອະໄພ 🙏 ຂ້ອຍຍັງບໍ່ມີຂໍ້ມູນນີ້"
+        save_message(msg, reply)
+        save_unknown_question(msg)
+        return {"reply": reply}
+
+    reply = "\n\n─────────────────\n\n".join(parts)
+
+    save_message(msg, reply)
+
+    return {"reply": reply}
 
 # ════════════════════════════════
 # 6. STATIC FILES
 # ════════════════════════════════
-app.mount("/", StaticFiles(directory=os.path.join(BASE_DIR,"static"), html=True), name="static")
+app.mount(
+    "/static",
+    StaticFiles(directory=os.path.join(BASE_DIR,"static")),
+    name="static"
+)
+
+@app.get("/")
+def home(request: Request):
+
+    ip = request.client.host
+
+    add_visitor(ip)
+
+    return FileResponse(
+        os.path.join(BASE_DIR, "static", "index.html")
+    )
+from fastapi.responses import JSONResponse
+
+
+@app.get("/api/dashboard")
+def dashboard_api():
+
+    return JSONResponse({
+        "visitors": get_total_visitors(),
+        "messages": get_total_messages(),
+        "knowledge": len(get_all_knowledge_db()),
+        "unknown": get_total_unknown()
+    })
+
+from fastapi.responses import RedirectResponse
+
+
+@app.get("/dashboard", response_class=HTMLResponse)
+async def dashboard(request: Request):
+
+    if not request.session.get("admin"):
+
+        return RedirectResponse(
+            "/login",
+            status_code=302
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="dashboard.html",
+        context={}
+    )
+
+@app.get("/chat-history", response_class=HTMLResponse)
+async def chat_history(request: Request):
+
+    if not request.session.get("admin"):
+
+        return RedirectResponse(
+            "/login",
+            status_code=302
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="chat_history.html",
+        context={}
+    )
+
+@app.get("/visitor-history", response_class=HTMLResponse)
+async def visitor_history_page(request: Request):
+
+    if not request.session.get("admin"):
+
+        return RedirectResponse(
+            "/login",
+            status_code=302
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="visitor_history.html",
+        context={}
+    )
+
+@app.get("/unknown-questions", response_class=HTMLResponse)
+async def unknown_questions_page(request: Request):
+
+    if not request.session.get("admin"):
+        return RedirectResponse(
+            "/login",
+            status_code=302
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="unknown_questions.html",
+        context={}
+    )
+
+@app.get("/analytics", response_class=HTMLResponse)
+async def analytics_page(request: Request):
+
+    if not request.session.get("admin"):
+        return RedirectResponse(
+            "/login",
+            status_code=302
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="analytics.html",
+        context={}
+    )
+
+@app.get("/settings", response_class=HTMLResponse)
+async def settings_page(request: Request):
+
+    if not request.session.get("admin"):
+        return RedirectResponse(
+            "/login",
+            status_code=302
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="settings.html",
+        context={}
+    )
