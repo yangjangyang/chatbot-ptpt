@@ -8,3 +8,4 @@ torch
 transformers
 huggingface-hub
 itsdangerous
+jinja2
